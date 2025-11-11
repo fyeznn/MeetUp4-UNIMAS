@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UNIMAS MeetUp Prototype</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet">
+    <script>
+        // Tailwind Configuration to use the custom color
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'unimas-blue': '#004d99',
+                        'unimas-gold': '#ffcc00',
+                    },
+                },
+            },
+        }
+    </script>
+    <style>
+        :root {
+            --unimas-blue: #004d99; /* Deep University Blue */
+            --unimas-gold: #ffcc00; /* Accent Gold/Yellow */
+            --shadow-primary: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8; /* Light background */
+        }
+        .mobile-frame {
+            max-width: 420px;
+            height: 100vh;
+            margin: 0 auto;
+            background-color: white;
+            box-shadow: 0 0 25px rgba(0, 0, 0, 0.15);
+            overflow-y: auto;
+            position: relative;
+        }
+        .header-bar {
+            background-color: var(--unimas-blue);
+            color: white;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            padding: 0 16px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .slot-btn {
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .slot-btn:hover {
+            background-color: #fef3c7; /* yellow-100 */
+        }
+    </style>
+</head>
+<body onload="initApp()">
+
+    <div id="app" class="mobile-frame rounded-xl">
+        <!-- Main Content Renders Here -->
+    </div>
+
+    <script>
+        // --- Global State and Data Simulation ---
+        const API_KEY = ""; // Placeholder for Gemini API Key if used for dynamic content
+
+        const state = {
+            currentScreen: 'login', // STARTING on the login screen
+            selectedLecturer: null,
+            selectedSlot: null,
+            userId: 'S20230001 (Ahmad Bin Ali)', // Simulated user
+            appId: 'unimas-meetup-prototype', // Simulated app ID
+            loading: false,
+        };
+
+        const simulatedData = {
+            lecturers: [
+                { id: 'l1', name: 'Dr. Afiqah Binti Kassim', faculty: 'FCSIT', title: 'Senior Lecturer', specialty: 'Data Structures' },
+                { id: 'l2', name: 'Associate Prof. Tan', faculty: 'FEB', title: 'Academic Advisor', specialty: 'Financial Planning' },
+                { id: 'l3', name: 'Tutor Sarah Johnson', faculty: 'FACA', title: 'Tutor', specialty: 'Architecture Design' },
+                { id: 'l4', name: 'Dr. Ravi Menon', faculty: 'FENG', title: 'Head of Department', specialty: 'Thermodynamics' },
+            ],
+            faculties: ['All', 'FCSIT', 'FEB', 'FACA', 'FENG'],
+            filter: 'All',
+            appointments: [],
+        };
+
+        const timeSlots = [
+            '10:00 AM - 11:00 AM',
+            '11:00 AM - 12:00 PM',
+            '02:00 PM - 03:00 PM',
+            '03:00 PM - 04:00 PM',
+        ];
+
+        // --- Core Application Logic ---
+
+        function initApp() {
+            console.log("UNIMAS MeetUp Initializing...");
+            render();
+        }
+
+        function navigate(screen, lecturerId = null, slot = null) {
+            state.currentScreen = screen;
+            if (lecturerId) {
+                state.selectedLecturer = simulatedData.lecturers.find(l => l.id === lecturerId);
+            }
+            if (slot) {
+                state.selectedSlot = slot;
+            }
+            render();
+        }
+
+        function setFilter(faculty) {
+            simulatedData.filter = faculty;
+            render();
+        }
+
+        function handleLogin(event) {
+            event.preventDefault();
+            const email = event.target.email.value;
+            const password = event.target.password.value;
+
+            // Dummy login validation: accept if both fields are not empty
+            if (email.trim() && password.trim()) {
+                // In a real app, you would verify credentials here.
+                alertUser('success', `Welcome, ${email}! Signing you in...`);
+                // Simulate a slight delay before navigating
+                setTimeout(() => {
+                    navigate('dashboard');
+                }, 500);
+            } else {
+                alertUser('error', 'Please enter both email and password.');
+            }
+        }
+
+        function submitBooking(event) {
+            event.preventDefault();
+            
+            const form = event.target;
+            const type = form.meetingType.value;
+            const notes = form.notes.value;
+
+            // Simple validation
+            if (!notes.trim()) {
+                alertUser('error', 'Please write a brief purpose for the meeting.');
+                return;
+            }
+
+            const newAppointment = {
+                id: Date.now().toString(),
+                lecturer: state.selectedLecturer.name,
+                slot: state.selectedSlot,
+                meetingType: type,
+                purpose: notes,
+                faculty: state.selectedLecturer.faculty,
+                status: 'Confirmed'
+            };
+
+            simulatedData.appointments.unshift(newAppointment); // Add to list
+            
+            // Navigate to confirmation view
+            state.currentScreen = 'myAppointments';
+            state.selectedLecturer = null;
+            state.selectedSlot = null;
+            
+            alertUser('success', 'Appointment successfully booked! A reminder will be sent.');
+            render();
+        }
+        
+        function handleAppointmentAction(id, action) {
+            const index = simulatedData.appointments.findIndex(app => app.id === id);
+            if (index !== -1) {
+                const app = simulatedData.appointments[index];
+                if (action === 'Cancel') {
+                    app.status = 'Cancelled';
+                    alertUser('info', `Appointment with ${app.lecturer} has been cancelled.`);
+                } else if (action === 'Reschedule') {
+                    alertUser('warning', `Simulating Reschedule: Navigating back to search.`);
+                    navigate('dashboard');
+                    return;
+                }
+                render();
+            }
+        }
+        
+        function alertUser(type, message) {
+            const alertBox = document.getElementById('alert-message');
+            alertBox.textContent = message;
+            alertBox.className = `fixed top-16 left-1/2 -translate-x-1/2 p-3 rounded-lg shadow-xl text-white font-medium transition-all duration-300 transform z-50`;
+            
+            let bgColor = 'bg-gray-700';
+            if (type === 'success') bgColor = 'bg-green-600';
+            if (type === 'error') bgColor = 'bg-red-600';
+            if (type === 'warning') bgColor = 'bg-yellow-600';
+            if (type === 'info') bgColor = 'bg-blue-600';
+            
+            alertBox.classList.add(bgColor, 'translate-y-0', 'opacity-100');
+            
+            setTimeout(() => {
+                alertBox.classList.remove('translate-y-0', 'opacity-100');
+                alertBox.classList.add('-translate-y-full', 'opacity-0');
+            }, 3000);
+        }
+
+        // --- View Rendering (HTML Generation) ---
+
+        function renderHeader(title, showBack = false) {
+            // Only show navigation buttons if not on the login screen
+            if (state.currentScreen === 'login') {
+                return `
+                    <div class="header-bar shadow-lg">
+                        <h1 class="text-xl font-bold flex-grow">${title}</h1>
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="header-bar shadow-lg">
+                    ${showBack ? 
+                        `<button onclick="navigate('dashboard')" class="p-1 mr-2 rounded-full hover:bg-white/10 transition">
+                            <i data-lucide="arrow-left" class="w-6 h-6"></i>
+                        </button>` : ''}
+                    <h1 class="text-xl font-bold flex-grow">${title}</h1>
+                    ${!showBack ? 
+                        `<button onclick="navigate('myAppointments')" class="p-1 rounded-full hover:bg-white/10 transition">
+                            <i data-lucide="calendar-check" class="w-6 h-6"></i>
+                        </button>` : ''}
+                </div>
+            `;
+        }
+
+        function renderLogin() {
+            return `
+                <div class="header-bar shadow-lg">
+                    <h1 class="text-xl font-bold flex-grow">UNIMAS MeetUp</h1>
+                </div>
+                <div class="p-8 space-y-8 flex flex-col items-center justify-center h-[calc(100vh-60px)]">
+                    <div class="text-center">
+                        <i data-lucide="graduation-cap" class="w-12 h-12 mx-auto text-unimas-blue mb-4"></i>
+                        <h2 class="text-3xl font-extrabold text-gray-900">Sign In</h2>
+                        <p class="mt-2 text-sm text-gray-600">Access your student appointment portal.</p>
+                    </div>
+                    
+                    <form onsubmit="handleLogin(event)" class="w-full max-w-sm space-y-6 bg-white p-6 rounded-xl shadow-2xl">
+                        <div>
+                            <label for="email" class="block text-sm font-medium text-gray-700">Email Address</label>
+                            <input id="email" name="email" type="email" autocomplete="email" required 
+                                   placeholder="e.g., s20230001@siswa.unimas.my"
+                                   class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-amber-500 focus:border-amber-500 transition sm:text-sm">
+                        </div>
+
+                        <div>
+                            <label for="password" class="block text-sm font-medium text-gray-700">Password</label>
+                            <input id="password" name="password" type="password" autocomplete="current-password" required
+                                   placeholder="Enter your password"
+                                   class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-amber-500 focus:border-amber-500 transition sm:text-sm">
+                        </div>
+
+                        <button type="submit" class="w-full py-3 px-4 border border-transparent rounded-xl shadow-lg text-lg font-medium text-white 
+                               bg-unimas-blue hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-amber-500 transition duration-150 transform hover:scale-[1.01]">
+                            Log In
+                        </button>
+                        
+                        <p class="text-center text-xs text-gray-500 pt-2">
+                            <a href="#" class="text-unimas-blue hover:text-blue-700">Forgot Password? (Dummy Link)</a>
+                        </p>
+                    </form>
+                </div>
+            `;
+        }
+
+        function renderDashboard() {
+            const filteredLecturers = simulatedData.lecturers.filter(l => 
+                simulatedData.filter === 'All' || l.faculty === simulatedData.filter
+            );
+
+            return `
+                ${renderHeader('Find a Lecturer')}
+                <div class="p-4 space-y-4">
+                    <!-- Faculty Filter -->
+                    <div class="flex space-x-2 overflow-x-auto pb-2">
+                        ${simulatedData.faculties.map(f => `
+                            <button 
+                                onclick="setFilter('${f}')" 
+                                class="flex-shrink-0 px-4 py-2 text-sm font-medium rounded-full transition ${simulatedData.filter === f ? 'bg-amber-500 text-white shadow-md' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'}"
+                            >
+                                ${f}
+                            </button>
+                        `).join('')}
+                    </div>
+
+                    <!-- Search Input -->
+                    <div class="relative">
+                        <input type="text" placeholder="Search by name or course..." class="w-full p-3 pl-10 border border-gray-300 rounded-xl focus:ring-amber-500 focus:border-amber-500 transition">
+                        <i data-lucide="search" class="w-5 h-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                    </div>
+
+                    <!-- Lecturer List -->
+                    <h2 class="text-lg font-semibold text-gray-800 pt-2">Available Academic Staff (${filteredLecturers.length})</h2>
+                    <div class="space-y-3">
+                        ${filteredLecturers.map(l => `
+                            <div onclick="navigate('lecturerView', '${l.id}')" class="bg-white p-4 border border-gray-200 rounded-xl shadow-sm hover:shadow-md transition duration-200 cursor-pointer flex items-center">
+                                <div class="w-12 h-12 bg-gray-200 rounded-full flex items-center justify-center text-gray-600 font-bold mr-4">
+                                    ${l.name.split(' ').map(n => n[0]).slice(0, 2).join('')}
+                                </div>
+                                <div class="flex-grow">
+                                    <p class="text-base font-semibold text-gray-800">${l.name}</p>
+                                    <p class="text-sm text-gray-500">${l.title} (${l.faculty})</p>
+                                </div>
+                                <i data-lucide="chevron-right" class="w-5 h-5 text-gray-400"></i>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderLecturerView() {
+            const l = state.selectedLecturer;
+            if (!l) return navigate('dashboard'); // Guard
+
+            return `
+                ${renderHeader(l.name.split(' ')[0] + '\'s Calendar', true)}
+                <div class="p-4 space-y-6">
+                    <!-- Lecturer Info Card -->
+                    <div class="bg-white p-5 rounded-xl shadow-lg border-t-4 border-amber-500">
+                        <h2 class="text-xl font-bold text-gray-800">${l.name}</h2>
+                        <p class="text-sm text-gray-600">${l.title}, ${l.faculty}</p>
+                        <p class="text-sm text-gray-500 mt-2 flex items-center"><i data-lucide="book-open" class="w-4 h-4 mr-2"></i> Specialty: ${l.specialty}</p>
+                    </div>
+
+                    <!-- Availability Calendar Simulation -->
+                    <h3 class="text-lg font-semibold text-gray-800 flex items-center"><i data-lucide="calendar" class="w-5 h-5 mr-2 text-unimas-blue"></i> Select a Date & Time</h3>
+                    
+                    <div class="bg-white p-4 rounded-xl shadow-md space-y-4">
+                        <p class="font-medium text-gray-700">Today, 26 Nov 2025</p>
+                        <div class="grid grid-cols-2 gap-3">
+                            ${timeSlots.map(slot => `
+                                <button onclick="navigate('bookingForm', '${l.id}', '${slot}')" class="slot-btn p-3 bg-gray-50 border border-gray-200 rounded-lg text-sm font-medium text-gray-800">
+                                    ${slot} <span class="text-green-600 text-xs ml-1">(Available)</span>
+                                </button>
+                            `).join('')}
+                        </div>
+                        
+                        <p class="font-medium text-gray-700 pt-4 border-t">Tomorrow, 27 Nov 2025</p>
+                        <div class="grid grid-cols-2 gap-3">
+                            <button class="slot-btn p-3 bg-gray-50 border border-gray-200 rounded-lg text-sm font-medium text-gray-800 opacity-60 cursor-not-allowed" disabled>
+                                09:00 AM - 10:00 AM <span class="text-red-600 text-xs ml-1">(Booked)</span>
+                            </button>
+                            <button onclick="navigate('bookingForm', '${l.id}', '10:00 AM - 11:00 AM (Tomorrow)')" class="slot-btn p-3 bg-gray-50 border border-gray-200 rounded-lg text-sm font-medium text-gray-800">
+                                10:00 AM - 11:00 AM <span class="text-green-600 text-xs ml-1">(Available)</span>
+                            </button>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-4">*Slots are updated in real-time by the lecturer's Google Calendar.</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderBookingForm() {
+            const l = state.selectedLecturer;
+            const s = state.selectedSlot;
+            if (!l || !s) return navigate('dashboard');
+
+            return `
+                ${renderHeader('Confirm Appointment', true)}
+                <div class="p-4 space-y-6">
+                    <!-- Summary Card -->
+                    <div class="bg-blue-50 p-4 rounded-xl shadow-md border-l-4 border-unimas-blue">
+                        <p class="text-sm text-gray-500 font-semibold">Appointment Details</p>
+                        <p class="text-lg font-bold text-gray-800 mt-1">${l.name}</p>
+                        <p class="text-base text-unimas-blue flex items-center mt-1"><i data-lucide="clock" class="w-4 h-4 mr-2"></i> ${s}</p>
+                        <p class="text-sm text-gray-600 flex items-center"><i data-lucide="user-check" class="w-4 h-4 mr-2"></i> Student: ${state.userId}</p>
+                    </div>
+
+                    <!-- Booking Form -->
+                    <form onsubmit="submitBooking(event)" class="space-y-5 bg-white p-5 rounded-xl shadow-lg">
+                        
+                        <!-- Meeting Type Selection -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2 flex items-center"><i data-lucide="message-square" class="w-4 h-4 mr-2"></i> Meeting Type</label>
+                            <div class="space-y-2">
+                                <label class="flex items-center p-3 border rounded-lg hover:bg-gray-50 transition">
+                                    <input type="radio" name="meetingType" value="In-person (Faculty Office)" class="form-radio text-unimas-blue" checked>
+                                    <span class="ml-3 text-gray-700">In-person (Faculty Office)</span>
+                                </label>
+                                <label class="flex items-center p-3 border rounded-lg hover:bg-gray-50 transition">
+                                    <input type="radio" name="meetingType" value="Online (Google Meet)" class="form-radio text-unimas-blue">
+                                    <span class="ml-3 text-gray-700">Online (Google Meet link will be provided)</span>
+                                </label>
+                                <label class="flex items-center p-3 border rounded-lg hover:bg-gray-500 transition">
+                                    <input type="radio" name="meetingType" value="Phone Call" class="form-radio text-unimas-blue">
+                                    <span class="ml-3 text-gray-700">Phone Call</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Notes Section -->
+                        <div>
+                            <label for="notes" class="block text-sm font-medium text-gray-700 mb-2 flex items-center"><i data-lucide="pencil" class="w-4 h-4 mr-2"></i> Purpose of Meeting (Required)</label>
+                            <textarea id="notes" name="notes" rows="4" placeholder="Briefly describe what you need to discuss (e.g., Project A feedback, Course registration issue, Research proposal review)." class="w-full p-3 border border-gray-300 rounded-lg focus:ring-amber-500 focus:border-amber-500 transition" required></textarea>
+                            <p class="text-xs text-gray-500 mt-1">This helps the lecturer prepare for your session.</p>
+                        </div>
+                        
+                        <!-- Hidden Reminder Simulation -->
+                        <div class="flex items-center text-sm text-gray-600 mb-5">
+                            <i data-lucide="bell" class="w-4 h-4 mr-2 text-green-600"></i>
+                            <span>You will receive a notification reminder 1 hour before the meeting.</span>
+                        </div>
+
+                        <!-- Submit Button - ENHANCED VISIBILITY -->
+                        <button type="submit" class="w-full py-3 rounded-xl font-bold text-lg shadow-xl transition duration-300
+                            bg-unimas-blue text-white hover:bg-blue-700 transform hover:scale-[1.01]">
+                            Confirm Appointment
+                        </button>
+                    </form>
+                    
+                    <!-- Add extra padding at the bottom of the content to ensure the button is visible -->
+                    <div class="h-8"></div>
+                </div>
+            `;
+        }
+
+        function renderMyAppointments() {
+            const activeAppointments = simulatedData.appointments.filter(a => a.status === 'Confirmed');
+            const historyAppointments = simulatedData.appointments.filter(a => a.status !== 'Confirmed');
+
+            return `
+                ${renderHeader('My Appointments', true)}
+                <div class="p-4 space-y-6">
+                    
+                    <h2 class="text-xl font-bold text-gray-800 flex items-center border-b pb-2"><i data-lucide="calendar-check" class="w-5 h-5 mr-2 text-unimas-blue"></i> Upcoming Consultations (${activeAppointments.length})</h2>
+                    
+                    ${activeAppointments.length > 0 ? activeAppointments.map(app => `
+                        <div class="bg-white p-4 rounded-xl shadow-lg border-l-4 border-green-500 space-y-2">
+                            <p class="text-base font-semibold text-gray-800">${app.lecturer} (${app.faculty})</p>
+                            <p class="text-sm text-unimas-blue font-medium flex items-center"><i data-lucide="clock" class="w-4 h-4 mr-2"></i> ${app.slot}</p>
+                            <p class="text-xs text-gray-600 flex items-center"><i data-lucide="message-square" class="w-4 h-4 mr-2"></i> Type: ${app.meetingType}</p>
+                            <p class="text-xs text-gray-500 mt-1 italic line-clamp-2">Purpose: ${app.purpose}</p>
+
+                            <div class="flex space-x-3 pt-3 border-t mt-3">
+                                <button onclick="handleAppointmentAction('${app.id}', 'Reschedule')" class="flex-1 py-2 text-sm font-semibold text-unimas-blue border border-unimas-blue rounded-lg hover:bg-blue-50 transition">
+                                    Reschedule
+                                </button>
+                                <button onclick="handleAppointmentAction('${app.id}', 'Cancel')" class="flex-1 py-2 text-sm font-semibold text-red-600 border border-red-600 rounded-lg hover:bg-red-50 transition">
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    `).join('') : `
+                        <div class="text-center p-8 bg-gray-100 rounded-xl text-gray-500">
+                            <i data-lucide="calendar-off" class="w-8 h-8 mx-auto mb-2"></i>
+                            <p>You have no upcoming confirmed appointments.</p>
+                            <button onclick="navigate('dashboard')" class="mt-4 text-sm font-medium text-unimas-blue hover:text-unimas-blue/80">
+                                Find a Lecturer now →
+                            </button>
+                        </div>
+                    `}
+                    
+                    <!-- History Section -->
+                    ${historyAppointments.length > 0 ? `
+                        <h2 class="text-lg font-bold text-gray-700 flex items-center border-b pt-4 pb-2"><i data-lucide="history" class="w-5 h-5 mr-2 text-gray-500"></i> Past & Cancelled</h2>
+                        <div class="space-y-3">
+                            ${historyAppointments.map(app => `
+                                <div class="bg-gray-100 p-3 rounded-lg shadow-sm opacity-70">
+                                    <p class="text-sm font-semibold">${app.lecturer}</p>
+                                    <p class="text-xs text-gray-600">${app.slot}</p>
+                                    <p class="text-xs text-red-500 font-bold">${app.status}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : ''}
+
+                </div>
+            `;
+        }
+
+        // --- Main Render Function ---
+
+        function render() {
+            const appDiv = document.getElementById('app');
+            let content = '';
+
+            switch (state.currentScreen) {
+                case 'login':
+                    content = renderLogin();
+                    break;
+                case 'dashboard':
+                    content = renderDashboard();
+                    break;
+                case 'lecturerView':
+                    content = renderLecturerView();
+                    break;
+                case 'bookingForm':
+                    content = renderBookingForm();
+                    break;
+                case 'myAppointments':
+                    content = renderMyAppointments();
+                    break;
+                default:
+                    content = renderLogin();
+            }
+
+            appDiv.innerHTML = content;
+            // Initialize Lucide icons after setting innerHTML
+            lucide.createIcons();
+        }
+
+        // --- Setup Alert Box (outside the main content flow) ---
+        document.addEventListener('DOMContentLoaded', () => {
+            const alertBox = document.createElement('div');
+            alertBox.id = 'alert-message';
+            alertBox.className = 'fixed top-16 left-1/2 -translate-x-1/2 p-3 rounded-lg shadow-xl text-white font-medium transition-all duration-300 transform -translate-y-full opacity-0 z-50';
+            document.body.appendChild(alertBox);
+        });
+
+    </script>
+</body>
+</html>
